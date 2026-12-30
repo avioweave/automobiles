@@ -2,6 +2,9 @@
 
 # AvioWeave Automobiles
 
+<img src="icon.svg" width="72" height="72" alt="icon" align="right">
+
+
 Cars and trucks for the county sim's roads. Part of the [AvioWeave](https://github.com/avioweave)
 family. All AvioWeave libraries: https://github.com/avioweave and https://avioweave.github.io/
 
