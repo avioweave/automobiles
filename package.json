@@ -1,0 +1,45 @@
+{
+  "name": "@lewismoten/avioweave-automobiles",
+  "version": "0.1.0",
+  "description": "AvioWeave Automobiles: procedural cars and trucks for three.js (sedans, hatchbacks, SUVs, pickups, work trucks) from a type, length/width/height and paint spec, with three levels of detail, PBR paint material and an instanced batch path for parked/moving traffic. Part of the AvioWeave family.",
+  "type": "module",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src/",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "test:browser": "node test/browser-demo.mjs"
+  },
+  "peerDependencies": {
+    "three": ">=0.160.0"
+  },
+  "devDependencies": {
+    "three": "^0.170.0"
+  },
+  "keywords": [
+    "avioweave",
+    "three",
+    "threejs",
+    "procedural",
+    "automobiles",
+    "cars",
+    "trucks",
+    "level-of-detail",
+    "pbr",
+    "flight-simulator",
+    "county-sim"
+  ],
+  "author": "Lewis Moten",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/avioweave/automobiles.git"
+  }
+}
