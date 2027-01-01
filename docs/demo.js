@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/RoomEnvironment.js';
-import { TYPE_KEYS, CATALOG, generateVehicle, generateVehicleLOD, createVehicleBatch, resolveSpec, publicSpec } from './src/index.js';
+import { TYPE_KEYS, CATALOG, PAINT_PRESETS, generateVehicle, generateVehicleLOD, createVehicleBatch, resolveSpec, publicSpec } from './src/index.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('scene');
@@ -48,13 +48,18 @@ const labels = [];
 for (const k of TYPE_KEYS) { const o = document.createElement('option'); o.value = k; o.textContent = CATALOG[k].label; $('type').append(o); }
 $('type').value = 'sedan';
 
-const state = { view: 'single', type: 'sedan', color: '#d9d9d9', seed: 7, lod: '0', lightsOn: false };
+const hex = (color) => '#' + color.toString(16).padStart(6, '0');
+for (const [name, color] of PAINT_PRESETS) $('paint').add(new Option(name, hex(color)));
+const state = { view: 'single', type: 'sedan', color: 'random', seed: 7, lod: '0', lightsOn: false };
 function readUI() {
-  state.view = $('viewSel').value; state.type = $('type').value; state.color = $('color').value;
+  state.view = $('viewSel').value; state.type = $('type').value; state.color = $('paint').value === 'custom' ? $('color').value : $('paint').value;
   state.seed = Number($('seed').value) || 0; state.lod = $('lod').value; state.lightsOn = $('lightsOn').checked;
 }
 function writeUI() {
-  $('viewSel').value = state.view; $('type').value = state.type; $('color').value = state.color;
+  $('viewSel').value = state.view; $('type').value = state.type;
+  $('paint').value = state.color;
+  if (!$('paint').value) $('paint').value = 'custom';
+  $('color').value = hex(resolveSpec(inputFromState()).color);
   $('seed').value = state.seed; $('lod').value = state.lod; $('lightsOn').checked = state.lightsOn;
 }
 function inputFromState(extra = {}) {
@@ -63,7 +68,7 @@ function inputFromState(extra = {}) {
 
 // ------------------------------------------------------------------ scene building
 function clear() {
-  content.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+  content.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
   content.clear();
   labels.length = 0;
   $('labels').innerHTML = '';
@@ -76,8 +81,6 @@ function place(obj, x, z, ry = 0) { obj.position.set(x, 0, z); obj.rotation.y = 
 function shadowsOn(obj, on = true) { obj.traverse((o) => { if (o.isMesh && !o.isInstancedMesh) { o.castShadow = on; o.receiveShadow = on; } }); }
 
 let lastSpec = null, stats = {};
-const PARKING_COLORS = [0xd9d9d9, 0xffffff, 0x1b1b1e, 0x5b6066, 0x7d8a94, 0x8a1f23, 0x173a63, 0x1f3d2b];
-
 function build() {
   clear();
   const t0 = performance.now();
@@ -105,33 +108,37 @@ function build() {
     stats.vehicle = `${lastSpec.label} · LODs ${tri.join('/')} tris`;
     frameBox(new THREE.Box3().setFromObject(content));
   } else if (v === 'catalog') {
-    let x = 0; const tri = [];
-    for (const t of TYPE_KEYS) {
-      const inp = { type: t, seed: state.seed, lod: Number(state.lod === 'auto' ? 0 : state.lod) };
-      const spec = resolveSpec(inp);
-      const o = generateVehicle(inp); shadowsOn(o);
-      x += spec.length / 2 + 1;
-      place(o, x, 0);
-      addLabel(spec.label, new THREE.Vector3(x, spec.height + 0.6, 0));
-      tri.push(o.userData.triangles);
-      x += spec.length / 2 + 1.5;
+    // Put long vehicles in the back row, with room for labels between rows.
+    const types = [...TYPE_KEYS].sort((a, b) => CATALOG[b].length - CATALOG[a].length);
+    const cols = Math.ceil(Math.sqrt(types.length));
+    for (let i = 0; i < types.length; i += cols) {
+      const row = types.slice(i, i + cols);
+      let x = -row.reduce((sum, t) => sum + CATALOG[t].length + 1.5, 0) / 2;
+      const z = (i / cols) * 7;
+      for (const type of row) {
+        const o = generateVehicle(inputFromState({ type, seed: state.seed + TYPE_KEYS.indexOf(type) }));
+        const spec = o.userData.spec;
+        x += (spec.length + 1.5) / 2;
+        shadowsOn(o); place(o, x, z);
+        addLabel(spec.label, new THREE.Vector3(x, spec.height + 0.6, z));
+        x += (spec.length + 1.5) / 2;
+      }
     }
     lastSpec = { label: 'Catalog' };
-    stats.vehicle = `${TYPE_KEYS.length} types · ${tri.join('/')} tris`;
+    stats.vehicle = `${types.length} types · ${content.children.reduce((sum, o) => sum + o.userData.triangles, 0)} tris`;
     frameBox(new THREE.Box3().setFromObject(content));
   } else if (v === 'lot') {
-    let i = 0; const cols = 10;
-    for (const t of TYPE_KEYS) for (let k = 0; k < 6; k++) {
-      const seed = i * 13 + 5;
-      const inp = { type: t, seed, lod: Number(state.lod === 'auto' ? 0 : state.lod) };
-      const spec = resolveSpec(inp);
-      const o = generateVehicle(inp); shadowsOn(o);
+    const spacing = Math.max(...TYPE_KEYS.map((t) => CATALOG[t].length)) + 1;
+    const cols = 6;
+    for (let i = 0; i < cols * TYPE_KEYS.length; i++) {
       const col = i % cols, row = Math.floor(i / cols);
-      place(o, col * 6 - cols * 3, row * 8 - 8, (i % 2) * Math.PI);
-      i++;
+      const type = TYPE_KEYS[(col + row) % TYPE_KEYS.length];
+      const o = generateVehicle(inputFromState({ type, seed: state.seed + i * 13 }));
+      shadowsOn(o);
+      place(o, (col - (cols - 1) / 2) * spacing, (row - (TYPE_KEYS.length - 1) / 2) * 5, (i % 2) * Math.PI);
     }
     lastSpec = { label: 'Parking lot' };
-    stats.vehicle = `${i} vehicles (grouped meshes)`;
+    stats.vehicle = `${content.children.length} vehicles (grouped meshes)`;
     frameBox(new THREE.Box3().setFromObject(content));
   } else if (v === 'stress') {
     const n = 1000;
@@ -139,7 +146,7 @@ function build() {
     const cols = 30;
     for (let i = 0; i < n; i++) {
       const col = i % cols, row = Math.floor(i / cols);
-      entries.push({ x: col * 6 - cols * 3, y: 0, z: row * 8, rotationY: (i % 2) * Math.PI, color: PARKING_COLORS[i % PARKING_COLORS.length] });
+      entries.push({ x: col * 6 - cols * 3, y: 0, z: row * 8, rotationY: (i % 2) * Math.PI, color: resolveSpec({ type: 'sedan', color: state.color, seed: state.seed + i }).color });
     }
     const mesh = createVehicleBatch(entries);
     content.add(mesh);
@@ -147,6 +154,7 @@ function build() {
     stats.vehicle = `${n} vehicles · 1 draw call · ${mesh.userData.triangles} tris`;
     frameBox(new THREE.Box3().setFromObject(content));
   }
+  controls.update();
   renderer.info.reset();
   render();
   stats.ms = (performance.now() - t0).toFixed(1);
@@ -164,8 +172,13 @@ function frame(obj) {
 function frameBox(box) {
   const size = box.getSize(new THREE.Vector3()), center = box.getCenter(new THREE.Vector3());
   controls.target.copy(center);
-  const dist = Math.max(size.x, size.z) * 0.52 + 2.5;
-  camera.position.set(center.x + dist * 0.5, center.y + dist * 0.55, center.z + dist * 0.85);
+  const aspect = canvas.clientWidth / canvas.clientHeight;
+  const tilt = state.view === 'lot' ? 1.06 : 0.56;
+  // The catalogue's widest row is in the back, so it can sit closer to the camera.
+  const halfDepth = size.z * (state.view === 'catalog' ? 0.2 : 0.5);
+  const halfHeight = (size.y * Math.cos(tilt) + size.z * Math.sin(tilt)) / 2 + 1;
+  const dist = halfDepth * Math.cos(tilt) + Math.max(size.x * 0.55 / aspect, halfHeight) / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  camera.position.set(center.x, center.y + dist * Math.sin(tilt), center.z + dist * Math.cos(tilt));
 }
 function updateStatsUI() { $('stats').textContent = `${stats.vehicle || ''}\n${renderer.info.render.calls} calls · build ${stats.ms}ms`; }
 function updateLabels() {
@@ -187,8 +200,15 @@ function render() {
 function loop() { if (!paused) { controls.update(); render(); } requestAnimationFrame(loop); }
 requestAnimationFrame(loop);
 
-for (const id of ['viewSel', 'type', 'color', 'seed', 'lod', 'lightsOn']) $(id).addEventListener('change', () => { readUI(); writeUI(); build(); });
-$('randomize').addEventListener('click', () => { $('seed').value = Math.floor(Math.random() * 100000); readUI(); build(); });
+$('color').addEventListener('change', () => { $('paint').value = 'custom'; readUI(); writeUI(); build(); });
+$('paint').addEventListener('change', () => {
+  readUI();
+  if ($('paint').value === 'custom') $('color').click();
+  else writeUI();
+  build();
+});
+for (const id of ['viewSel', 'type', 'seed', 'lod', 'lightsOn']) $(id).addEventListener('change', () => { readUI(); writeUI(); build(); });
+$('randomize').addEventListener('click', () => { $('seed').value = Math.floor(Math.random() * 100000); readUI(); writeUI(); build(); });
 writeUI();
 build();
 

@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AvioWeave Automobiles demo</title>
-<meta name="description" content="Procedural three.js cars and trucks — sedans, hatchbacks, SUVs, pickups and work trucks — generated from a type and paint spec, with three levels of detail and an instanced batch path for traffic.">
+<meta name="description" content="Procedural three.js road vehicles — cars, minivans, trucks and motorcycles — generated from a type and paint spec, with three levels of detail and an instanced batch path for traffic.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="AvioWeave Automobiles">
-<meta property="og:description" content="Procedural three.js cars and trucks with multiple LODs, PBR paint and an instanced traffic batch.">
+<meta property="og:description" content="Procedural three.js road vehicles with multiple LODs, PBR paint and an instanced traffic batch.">
 <meta property="og:url" content="https://avioweave.github.io/automobiles/">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="AvioWeave Automobiles">
-<meta name="twitter:description" content="Procedural three.js cars and trucks with multiple LODs, PBR paint and an instanced traffic batch.">
+<meta name="twitter:description" content="Procedural three.js road vehicles with multiple LODs, PBR paint and an instanced traffic batch.">
 <link rel="stylesheet" href="demo.css">
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js", "three/addons/": "./vendor/addons/" } }</script>
 <link rel="icon" type="image/svg+xml" href="./icon.svg">
@@ -19,7 +19,7 @@
 <body>
 <header>
   <h1>AvioWeave Automobiles <small>demo</small></h1>
-  <p class="lede">Procedural cars and trucks from a type, colour and seed. Drag to orbit, right-drag to pan,
+  <p class="lede">Procedural road vehicles from a type, colour and seed. Drag to orbit, right-drag to pan,
     scroll to zoom. <a href="https://github.com/avioweave/automobiles#readme">How to use it</a></p>
 </header>
 <main>
@@ -43,12 +43,16 @@
     <fieldset class="grp" id="grp-vehicle">
       <legend>Vehicle</legend>
       <label>Type <select id="type"></select></label>
+      <label>Paint <select id="paint">
+        <option value="random">Random per vehicle</option>
+        <option value="custom">Custom colour</option>
+      </select></label>
       <label>Colour <input type="color" id="color" value="#d9d9d9"></label>
       <label>Seed <input type="number" id="seed" value="7" min="0" step="1"> <button type="button" id="randomize">Randomize</button></label>
     </fieldset>
     <fieldset class="grp">
       <legend>Look</legend>
-      <label>Detail <select id="lod"><option value="0">LOD 0 (close)</option><option value="1">LOD 1</option><option value="2">LOD 2 (far box)</option><option value="auto">Auto by distance</option></select></label>
+      <label>Detail <select id="lod"><option value="0">LOD 0 (close)</option><option value="1">LOD 1</option><option value="2">LOD 2 (far)</option><option value="auto">Auto by distance</option></select></label>
       <label class="row"><input type="checkbox" id="lightsOn"> Lights on</label>
     </fieldset>
     <pre id="specOut" class="spec" aria-live="polite"></pre>

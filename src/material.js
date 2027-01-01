@@ -6,7 +6,9 @@ export function getPaintMaterial(spec) {
   const c = new THREE.Color(spec.color);
   const hsl = { h: 0, s: 0, l: 0 };
   c.getHSL(hsl);
-  c.setHSL(hsl.h, hsl.s, Math.max(0, Math.min(1, hsl.l + spec.colorVariant)));
+  // Keep dark finishes distinct when a seed draws a negative lightness offset.
+  const variation = spec.colorVariant * Math.min(1, hsl.l * 5);
+  c.setHSL(hsl.h, hsl.s, Math.max(0, Math.min(1, hsl.l + variation)));
   return new THREE.MeshPhysicalMaterial({
     color: c, metalness: spec.metalness, roughness: spec.roughness,
     clearcoat: spec.lod === 0 ? 0.6 : 0, clearcoatRoughness: 0.25,

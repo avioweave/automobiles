@@ -14,7 +14,7 @@ export function resolveSpec(input = {}) {
   const wheelbase = (input.wheelbase ?? cat.wheelbase) * scale;
 
   let color = input.color;
-  if (color == null) color = rng.weighted(PAINT_COLORS);
+  if (color == null || color === 'random') color = rng.weighted(PAINT_COLORS);
   if (typeof color === 'string') color = Number.parseInt(color.replace('#', '0x'), 16);
 
   const lod = input.lod === 'auto' ? 'auto' : Number.isFinite(input.lod) ? Math.max(0, Math.min(2, Math.round(input.lod))) : 0;

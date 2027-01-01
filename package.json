@@ -1,7 +1,7 @@
 {
   "name": "@avioweave/automobiles",
   "version": "0.1.0",
-  "description": "AvioWeave Automobiles: procedural cars and trucks for three.js (sedans, hatchbacks, SUVs, pickups, work trucks) from a type, length/width/height and paint spec, with three levels of detail, PBR paint material and an instanced batch path for parked/moving traffic. Part of the AvioWeave family.",
+  "description": "AvioWeave Automobiles: procedural road vehicles for three.js (sedans, hatchbacks, SUVs, pickups, work trucks, minivans, box trucks and motorcycles) from a type, length/width/height and paint spec, with three levels of detail, PBR paint material and an instanced batch path for parked/moving traffic. Part of the AvioWeave family.",
   "type": "module",
   "main": "src/index.js",
   "exports": {

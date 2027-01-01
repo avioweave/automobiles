@@ -1,6 +1,7 @@
 // Headless browser check + screenshots for the demo.
-//   NODE_PATH=/home/ai/dev/anywhere-store/node_modules node test/browser-demo.mjs [baseUrl] [outDir] [--gpu] [--only=name,name]
+//   NODE_PATH=/path/to/node_modules node test/browser-demo.mjs [baseUrl] [outDir] [--gpu] [--pages] [--only=name,name]
 // Serve the repo root first (python3 -m http.server 18732 --bind 127.0.0.1).
+import { TYPE_KEYS, PAINT_PRESETS } from '../src/catalog.js';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -22,7 +23,7 @@ const page = await browser.newPage({ viewport: { width: 1400, height: 820 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-await page.goto(base + '/docs/', { waitUntil: 'load' });
+await page.goto(base + (args.includes('--pages') ? '/' : '/docs/'), { waitUntil: 'load' });
 await page.waitForFunction(() => window.demo, null, { timeout: 120000 });
 await page.evaluate(() => window.demo.pause());
 
@@ -31,6 +32,16 @@ const want = (n) => !only.length || only.some((o) => n === o || (o.endsWith('*')
 const shot = async (name, set) => {
   if (!want(name)) return;
   await page.evaluate((s) => { window.demo.set(s); window.demo.render(); }, set);
+  if (['catalog', 'lot'].includes(name)) {
+    const specs = await page.evaluate(() => {
+      const vehicles = [];
+      window.demo.scene.traverse((o) => { if (o.userData.spec) vehicles.push(o.userData.spec); });
+      return vehicles;
+    });
+    const expected = name === 'lot' ? 6 : 1;
+    const complete = TYPE_KEYS.every((type) => specs.filter((s) => s.type === type).length === expected);
+    results.checks.push({ name: name + ' types and paints', ok: complete && new Set(specs.map((s) => s.color)).size > 1 });
+  }
   const file = path.join(out, name + '.png');
   await page.locator('#scene').screenshot({ path: file });
   const info = await page.evaluate(() => window.demo.info());
@@ -48,10 +59,21 @@ const shot = async (name, set) => {
 
 const base0 = { lod: '0', seed: 7, color: '#d9d9d9', lightsOn: false };
 const typeKeys = await page.evaluate(() => window.demo.types);
+results.checks.push({ name: 'catalog keys', ok: TYPE_KEYS.every((t) => typeKeys.includes(t)) });
+if (want('paint')) {
+  const [name, color] = PAINT_PRESETS.find(([label]) => label === 'Navy');
+  await page.selectOption('#paint', { label: name });
+  const selected = await page.evaluate(() => JSON.parse(document.querySelector('#specOut').textContent).color);
+  results.checks.push({ name: 'paint preset', ok: selected === color });
+  await page.selectOption('#paint', 'random');
+}
 for (const t of typeKeys) await shot('type-' + t, { ...base0, view: 'single', type: t });
-await shot('catalog', { ...base0, view: 'catalog' });
+await shot('catalog', { ...base0, view: 'catalog', color: 'random' });
 await shot('lods', { ...base0, view: 'lods', type: 'pickup' });
-await shot('lot', { ...base0, view: 'lot' });
+for (const type of ['minivan', 'box_truck', 'motorcycle']) {
+  await shot('lods-' + type, { ...base0, view: 'lods', type, color: '#8a1f23' });
+}
+await shot('lot', { ...base0, view: 'lot', color: 'random' });
 await shot('lights-on', { ...base0, view: 'single', type: 'sedan', lightsOn: true });
 await shot('color-red', { ...base0, view: 'single', type: 'suv', color: '#8a1f23' });
 

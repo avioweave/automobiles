@@ -2,7 +2,7 @@
 // batch path for parked/moving traffic at distance.
 import * as THREE from 'three';
 import { resolveSpec, publicSpec } from './spec.js';
-import { buildBodyGeometry, buildGlassGeometries, buildTrimGeometries, buildWheelGeometry, wheelPositions } from './build.js';
+import { buildCargoBox, buildBodyGeometry, buildGlassGeometries, buildTrimGeometries, buildWheelGeometry, wheelPositions } from './build.js';
 import { getPaintMaterial, getGlassMaterial, getTrimMaterial, getLightMaterial, getTireMaterial, getRimMaterial } from './material.js';
 
 function countTris(geo) {
@@ -34,20 +34,34 @@ export function generateVehicle(input) {
   const group = new THREE.Group();
   let triangles = 0;
 
-  const body = new THREE.Mesh(buildBodyGeometry(spec), getPaintMaterial(spec));
-  group.add(body);
-  triangles += countTris(body.geometry);
-
-  if (spec.lod < 2) {
-    const glassMat = getGlassMaterial(spec);
-    for (const g of buildGlassGeometries(spec)) { const m = new THREE.Mesh(g, glassMat); group.add(m); triangles += countTris(g); }
-    const trimMat = getTrimMaterial();
-    const trims = buildTrimGeometries(spec);
-    for (const g of [...trims.grille, ...trims.bumpers, ...trims.mirrors]) { const m = new THREE.Mesh(g, trimMat); group.add(m); triangles += countTris(g); }
-    for (const kind of ['headlights', 'taillights']) {
-      const mat = getLightMaterial(kind, spec.lightsOn);
-      for (const g of trims[kind]) { const m = new THREE.Mesh(g, mat); group.add(m); triangles += countTris(g); }
+  function addParts(geometries, material) {
+    for (const g of geometries) {
+      group.add(new THREE.Mesh(g, material));
+      triangles += countTris(g);
     }
+  }
+
+  const paint = getPaintMaterial(spec);
+  addParts([buildBodyGeometry(spec)], paint);
+  const trim = spec.lod < 2 || spec.type === 'motorcycle' ? getTrimMaterial() : null;
+  if (trim) {
+    const parts = buildTrimGeometries(spec);
+    if (spec.type === 'motorcycle') {
+      addParts(parts.paint, paint);
+      addParts(parts.frame, trim);
+      addParts(parts.metal, getRimMaterial(spec));
+    } else {
+      addParts(buildGlassGeometries(spec), getGlassMaterial(spec));
+      addParts([...parts.grille, ...parts.bumpers, ...parts.mirrors], trim);
+    }
+    for (const kind of ['headlights', 'taillights']) {
+      if (parts[kind].length) addParts(parts[kind], getLightMaterial(kind, spec.lightsOn));
+    }
+  }
+  if (spec.type === 'box_truck') {
+    const { box, trim: doorTrim } = buildCargoBox(spec);
+    addParts([box], paint);
+    if (trim) addParts(doorTrim, trim);
   }
   triangles += addWheels(group, spec, spec.lod);
 
@@ -108,7 +122,7 @@ function batchGeometry() {
   if (batchGeoCache) return batchGeoCache;
   const spec = resolveSpec({ type: 'sedan', lod: 2, seed: 1 });
   const body = { geometry: buildBodyGeometry(spec), color: 0xffffff };
-  const { tire } = buildWheelGeometry(spec, 2);
+  const { tire } = buildWheelGeometry(spec, 2, true); // omit tyre caps in the distant batch
   const parts = [body];
   for (const p of wheelPositions(spec)) {
     const g = tire.clone().translate(p.x, p.y, p.z);

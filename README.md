@@ -5,7 +5,7 @@
 <img src="icon.svg" width="72" height="72" alt="icon" align="right">
 
 
-Cars and trucks for the county sim's roads. Part of the [AvioWeave](https://github.com/avioweave)
+Cars, trucks and motorcycles for the county sim's roads. Part of the [AvioWeave](https://github.com/avioweave)
 family. All AvioWeave libraries: https://github.com/avioweave and https://avioweave.github.io/
 
 **See the family together:** [AvioWeave Sim](https://github.com/avioweave/sim) drives and flies a real
@@ -19,7 +19,7 @@ Lewis's own wishlist (Dec 2026): *"We are also going to need a repo for watercra
 genuinely distinct domain from aircraft ([avioweave/hangar](https://github.com/avioweave/hangar)) and
 rail rolling stock ([avioweave/railroad](https://github.com/avioweave/railroad)).
 
-- Cars and trucks (sedans, pickups, SUVs, work trucks) as three.js meshes, multiple LODs
+- Eight road vehicle types as three.js meshes with three levels of detail
 - Liveries/paint variety reusing lessons from [avioweave/liveries](https://github.com/avioweave/liveries)
   where applicable (that repo currently targets aircraft paint masks; a shared paint-mask approach for
   automobiles is an open question, not yet decided)
@@ -50,9 +50,9 @@ scene.add(generateVehicleLOD({ type: 'pickup', seed: 7 }));
 ```
 
 Run the demo locally from the repo root: `python3 -m http.server 18799 --bind 127.0.0.1`, open
-http://127.0.0.1:18799/docs/ (WebGL 2 needed). It has type, colour (hex picker), seed/randomize, LOD (or auto by
+http://127.0.0.1:18799/docs/ (WebGL 2 needed). It has type, paint (12 presets, seeded random or custom hex), seed/randomize, LOD (or auto by
 distance) and a lights-on toggle, plus scenes: one vehicle, LOD 0–2 side by side, every type together, a mixed
-parking lot of grouped meshes, and a 1,000-vehicle instanced-batch stress test.
+parking lot of 48 vehicles, and a 1,000-vehicle instanced-batch stress test.
 
 ## API
 
@@ -60,27 +60,28 @@ parking lot of grouped meshes, and a 1,000-vehicle instanced-batch stress test.
 
 | Field | Type | Default | Notes |
 |---|---|---|---|
-| `type` | `sedan` `hatchback` `suv` `pickup` `work_truck` (or alias, e.g. `truck`, `cuv`) | random | Picks the body dimensions, LOD budgets and wheel count from [`src/catalog.js`](src/catalog.js). |
-| `seed` | number | 0 | Same seed = same paint colour and colour variance; different seed = different pick from the weighted paint palette. |
-| `color` | hex number or `'#rrggbb'` string | from `PAINT_COLORS` by seed | Paint base colour. |
+| `type` | `sedan` `hatchback` `suv` `pickup` `work_truck` `minivan` `box_truck` `motorcycle` (or alias, e.g. `truck`, `cuv`) | random | Picks the body dimensions, LOD budgets and wheel count from [`src/catalog.js`](src/catalog.js). |
+| `seed` | number | 0 | For a given type, the seed controls both the palette pick and lightness variation. |
+| `color` | hex number, `'#rrggbb'` or `'random'` | from `PAINT_COLORS` by seed | Omit or use `'random'` for a weighted pick. Use a different seed for each vehicle. |
 | `scale`, `length`, `width`, `height`, `wheelbase` | metres / multiplier | catalog defaults | Override the body's size directly. |
-| `lod` | `0` `1` `2` | `0` | `0` = full detail (glass, trim, lights, mirrors, two-piece wheels). `1` drops mirrors. `2` is a flattened silhouette box with simplified wheels, meant for distant/batched traffic. |
+| `lod` | `0` `1` `2` | `0` | `0` = full detail (glass, trim, lights, mirrors, two-piece wheels). `1` drops mirrors. `2` is a simplified silhouette with tyre-only wheels for distant traffic. |
 | `lightsOn` | boolean | `false` | Headlights/taillights emissive intensity. |
 | `metalness`, `roughness` | 0–1 | 0.65 / 0.32 | Paint `MeshPhysicalMaterial` overrides; LOD 0 also gets a clearcoat layer. |
 
-The Group holds one body Mesh (the lofted exterior shell), glass panes, trim (bumpers, grille, lights, mirrors) and
-four (or six, on dual-rear work trucks) wheel meshes. `userData` has `spec` (the resolved, data-only description) and
-`triangles`.
+The group holds separate meshes for painted surfaces, trim, lights and wheels. Its `userData` includes
+`spec` (the resolved, data-only description) and `triangles`. All levels share the same seeded paint.
+The `PAINT_PRESETS` export contains `[name, hex, weight]` entries for building a colour selector.
+The existing `PAINT_COLORS` export supplies the corresponding `[hex, weight]` pairs.
 
 ### Other entry points
 
 - `generateVehicleLOD(input)` → `THREE.LOD` with all three levels (switch distances 14 m and 40 m).
-- `createVehicleBatch(entries)` → one `THREE.InstancedMesh` (silhouette body + wheels, per-instance paint colour) for
+- `createVehicleBatch(entries)` → one `THREE.InstancedMesh` (shared sedan silhouette and wheels, per-instance paint colour) for
   parked or distant traffic in a single draw call. `entries: [{ x, y, z, rotationY, scale, color }, ...]`.
 - `resolveSpec(input)` (pure data) and the geometry builders `buildBodyGeometry`, `buildGlassGeometries`,
   `buildTrimGeometries`, `buildWheelGeometry`, `wheelPositions`, `buildProfile` — plain `THREE.BufferGeometry`/array
   output, usable without a renderer.
-- Data tables: `CATALOG`, `TYPE_ALIASES`, `PAINT_COLORS`.
+- Data tables include `CATALOG`, `TYPE_ALIASES`, `PAINT_PRESETS` and `PAINT_COLORS`.
 
 ## Vehicle types
 
@@ -90,28 +91,36 @@ four (or six, on dual-rear work trucks) wheel meshes. `userData` has `spec` (the
 | `hatchback` | Compact hatchback | short/steep rear glass, shorter overall length | hatch |
 | `suv` | SUV / crossover | boxier roofline, 3 window bays per side, taller ride height | suburban, crossover, cuv |
 | `pickup` | Pickup truck | short cab, separate flat open bed, no rear glass | truck, pick-up |
-| `work_truck` | Flatbed work truck | utility flatbed, dual rear wheels, tallest ride height | flatbed, utility_truck, box_truck |
+| `work_truck` | Flatbed work truck | utility flatbed, dual rear wheels | flatbed, utility_truck |
+| `minivan` | Three-row passenger van | short hood, long roof, three window bays per side | mini-van |
+| `box_truck` | Enclosed delivery truck | full-height cargo box with rear doors, dual rear wheels | cube_truck |
+| `motorcycle` | Two-wheeled motorcycle | fuel tank, saddle, forks and inline wheels | motorbike |
 
-Body shape is a single lofted shell: a side-profile silhouette (nose → hood → windshield rake → roof → rear
+The `box_truck` key previously selected the flatbed. Use `work_truck` or `flatbed` to keep that shape.
+
+Cars and trucks start with a lofted shell and a side-profile silhouette (nose → hood → windshield rake → roof → rear
 glass/tailgate → bumper) built from each type's own control points in [`src/build.js`](src/build.js), with the
 greenhouse (cabin) narrower than the fenders. Windows are flat glass panes fitted to that same profile so they never
 clip through a sloped roof or windshield. Wheels (tyre + rim), headlights, taillights, grille, bumpers and mirrors are
-separate meshes so LOD 1/2 can drop detail without hand-building a second model.
+separate meshes. The box truck adds a closed cargo body spanning its bed. The motorcycle has a dedicated
+frame and tank in place of the cabin, with a simplified engine and wheels at distance.
 
 ## Levels of detail
 
-| LOD | Geometry | Typical triangles (sedan / hatchback / SUV / pickup / work truck) |
-|---|---|---|
-| 0 | Full lofted body (22 length segments), glass, grille, bumpers, lights, mirrors, two-piece wheels (tyre + rim) | 960 / 960 / 964 / 958 / 1,146 |
-| 1 | Same lofted body (10 segments), glass, grille, bumpers, lights, no mirrors, two-piece wheels | ~550–650 |
-| 2 | Flattened single-box silhouette, simplified tyre-only wheels — for `createVehicleBatch` / far traffic | ~60 |
+| Type | LOD 0 triangles | LOD 1 | LOD 2 |
+|---|---:|---:|---:|
+| Sedan / hatchback | 1,088 | 632 | 108 |
+| SUV / minivan | 1,092 | 636 | 108 |
+| Pickup | 1,086 | 630 | 108 |
+| Work truck | 1,338 | 786 | 156 |
+| Box truck | 1,434 | 810 | 168 |
+| Motorcycle | 1,324 | 368 | 132 |
 
 ## Performance and size
 
-- Library source: ~25 KB, ES modules, no build step; `three` is a peer dependency. No textures: paint is a single
-  `MeshPhysicalMaterial` per vehicle.
-- 1,000 vehicles via `createVehicleBatch`: 60,000 triangles in **1 draw call**, well under 1 ms per frame on a
-  software (SwiftShader) renderer.
+- The library uses ~32 KB of ES modules with no build step and depends on `three` as a peer.
+  Each vehicle uses a single `MeshPhysicalMaterial` for paint.
+- 1,000 vehicles via `createVehicleBatch`: 60,000 triangles in **1 draw call** using simplified open-ended tyres.
 
 ## Tests
 
@@ -124,7 +133,8 @@ NODE_PATH=/path/to/node_modules node test/browser-demo.mjs http://127.0.0.1:1879
 
 The browser check loads the demo in headless Chromium (SwiftShader, or `--gpu` for Vulkan), renders every type and
 scene, fails on any page error or a flat-colour frame, measures the 1,000-vehicle stress scene and writes
-`results.json`.
+`results.json`. Pass `--pages` with the live demo URL to check the published site. When editing library
+modules, copy the updated files into `docs/src/` before running the tests.
 
 ## Limitations (honest list)
 
@@ -135,8 +145,6 @@ scene, fails on any page error or a flat-colour frame, measures the 1,000-vehicl
 - No license-plate, badge or brand geometry/decals by design (avoids drawing real trademarks).
 - Liveries/paint-mask reuse from [avioweave/liveries](https://github.com/avioweave/liveries) is still an open
   question (see Vision above) — v1 ships flat/metallic solid paint only.
-- Five catalog types cover the brief (sedans, pickups, SUVs, work trucks) but not every real-world body style
-  (vans, motorcycles, buses are out of scope for this repo).
 
 ## License
 MIT — see [LICENSE](LICENSE). three.js (MIT) is vendored for the demo only. See [docs/CREDITS.md](docs/CREDITS.md).
